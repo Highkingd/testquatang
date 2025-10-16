@@ -1,0 +1,2758 @@
+<!--
+File: hoa_cho_em_index.html
+Purpose: Single-file web game "Cô ấy đi nhận hoa" - detailed pixel sprites (64x64), music, dialog, effects.
+Instructions to publish on GitHub Pages:
+1. Create a new GitHub repository (public or private). Name it e.g. "hoa-cho-em".
+2. Add this file as `index.html` in the repository root and commit.
+3. In GitHub, go to Settings -> Pages -> Deploy from a branch (choose main) -> Save. After a minute GitHub will provide a link like https://<yourname>.github.io/<repo>/
+4. Share that link with her.
+
+This single HTML file draws high-detail 64x64 pixel sprites on an offscreen canvas and uses them in-game,
+so you don't need separate image files. It is responsive and mobile-friendly.
+-->
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Hoa cho em — Quà 20/10</title>
+<style>
+  :root {
+    --bg1:#fff8fb;
+    --bg2:#fff0f6;
+    --panel:#fff;
+    --accent:#ff6b9a;
+    --text-primary:#4a4a4a;
+    --shadow-color: rgba(255,107,154,0.15);
+  }
+  html,body{height:100%;margin:0;font-family:'Segoe UI',system-ui,Arial;color:var(--text-primary)}
+  body{background:linear-gradient(180deg,var(--bg1),var(--bg2));display:flex;align-items:center;justify-content:center;padding:18px}
+  #stage{width:min(920px,96vw);aspect-ratio:16/9;display:block;border-radius:18px;box-shadow:0 20px 50px var(--shadow-color);overflow:hidden;background:linear-gradient(#fff,#fff7fb 70%);transition:transform 0.3s ease}
+  #stage:hover{transform:scale(1.005)}
+  .topbar{position:absolute;left:20px;top:18px;display:flex;gap:12px;align-items:center;padding:10px 14px;border-radius:12px;background:rgba(255,255,255,0.85);backdrop-filter:blur(10px);box-shadow:0 4px 15px var(--shadow-color)}
+  .btn{padding:8px 14px;border-radius:10px;border:none;background:var(--panel);cursor:pointer;font-size:14px;color:var(--text-primary);transition:all 0.2s ease;box-shadow:0 2px 8px var(--shadow-color)}
+  .btn:hover{transform:translateY(-1px);box-shadow:0 4px 12px var(--shadow-color)}
+  .caption{position:absolute;left:50%;transform:translateX(-50%);bottom:22px;padding:12px 20px;border-radius:14px;background:rgba(255,255,255,0.95);font-size:15px;max-width:86%;text-align:center;box-shadow:0 10px 30px var(--shadow-color);animation:fadeIn 0.5s ease}
+  .credits{position:absolute;right:18px;top:18px;font-size:13px;color:#666;text-shadow:0 1px 2px rgba(255,255,255,0.8)}
+  @keyframes fadeIn{from{opacity:0;transform:translateX(-50%) translateY(10px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
+  @keyframes bubblePop {
+    0% { 
+      opacity: 0; 
+      transform: translate(-50%, calc(-100% + 20px)) scale(0.8);
+      filter: blur(5px);
+    }
+    60% { 
+      transform: translate(-50%, -100%) scale(1.1);
+      filter: blur(0);
+    }
+    80% { 
+      transform: translate(-50%, -100%) scale(0.95);
+    }
+    100% { 
+      opacity: 1; 
+      transform: translate(-50%, -100%) scale(1);
+    }
+  }
+  @keyframes bubbleFadeOut {
+    to { 
+      opacity: 0; 
+      transform: translate(-50%, calc(-100% - 20px)) scale(0.8);
+    }
+  }
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0; }
+  }
+  @keyframes sparkleRotate {
+    from { transform: rotate(0deg) scale(1); }
+    50% { transform: rotate(180deg) scale(1.2); }
+    to { transform: rotate(360deg) scale(1); }
+  }
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+  }
+  @media (max-width:600px){
+    .caption{font-size:13px;padding:10px}
+    .btn{padding:6px 10px;font-size:13px}
+  }
+</style>
+</head>
+<body>
+  <div id="stage" style="position:relative;width:100%;display:flex;justify-content:center;">
+      <!-- Start screen overlay -->
+      <div id="startScreen" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,rgba(255,255,255,0.95),rgba(255,240,245,0.92));z-index:40;backdrop-filter:blur(8px);">
+        <div style="text-align:center;padding:24px 32px;border-radius:20px;background:linear-gradient(180deg,#ffffff,#fff4f9);box-shadow:0 20px 50px var(--shadow-color);animation:popIn 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);">
+          <div style="margin-bottom:15px;font-size:32px">🌸</div>
+          <h2 style="margin:0 0 12px;font-size:24px;color:#6b5160;font-weight:600">Hoa Cho Em — Deluxe</h2>
+          <p style="margin:0 0 20px;color:#7a6b78;line-height:1.5">Một món quà nhỏ nhân ngày 20/10<br/>Chúc em luôn xinh đẹp và hạnh phúc 💝</p>
+          <button id="startBtn" class="btn" style="font-size:16px;padding:12px 24px;background:var(--accent);color:white;font-weight:500">💐 Bắt đầu</button>
+        </div>
+      </div>
+      <style>
+        @keyframes popIn {
+          0% { opacity: 0; transform: scale(0.9) translateY(10px); }
+          100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+      </style>
+      <canvas id="gameCanvas" style="width:100%;height:100%;display:block"></canvas>
+      <div class="topbar">
+        <button id="musicBtn" class="btn">Bật nhạc</button>
+        <div style="font-size:14px;color:#666">Dùng phím ← → hoặc chạm để di chuyển</div>
+      </div>
+      <div class="credits">Quà 20/10 — Tặng em 💐</div>
+      <div id="caption" class="caption" style="display:none"></div>
+    </div>
+  </div>
+
+<script>
+// Single-file polished HTML game with procedurally-painted 64x64 sprites
+// Author: ChatGPT (assist)
+
+// Initialize canvas and context with error checking
+// Global variables and initialization
+let canvas = document.getElementById('gameCanvas');
+let ctx = canvas && canvas.getContext('2d');
+let captionEl = document.getElementById('caption');
+let musicBtn = document.getElementById('musicBtn');
+// Global dimensions
+var W = 1280, H = 720; // logical size; will be resized to element
+
+function initializeCanvas() {
+  try {
+    // Verify or get canvas and create context
+    if (!canvas) {
+      canvas = document.getElementById('gameCanvas');
+    }
+    if (!canvas) {
+      throw new Error('Canvas element not found');
+    }
+
+    if (!ctx) {
+      ctx = canvas.getContext('2d');
+    }
+    if (!ctx) {
+      throw new Error('Could not get canvas context');
+    }
+
+    // Get UI elements if not already set
+    if (!captionEl) {
+      captionEl = document.getElementById('caption');
+    }
+    if (!musicBtn) {
+      musicBtn = document.getElementById('musicBtn');
+    }
+
+    if (!captionEl || !musicBtn) {
+      console.warn('Some UI elements not found');
+    }
+
+    // Set initial canvas size
+    const stage = document.getElementById('stage');
+    if (stage) {
+      const rect = stage.getBoundingClientRect();
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+      W = rect.width;
+      H = rect.height;
+    }
+
+    return true;
+  } catch(e) {
+    console.error('Canvas initialization error:', e);
+    showErrorMessage('Không thể khởi tạo game. Vui lòng tải lại trang.');
+    return false;
+  }
+}
+
+// Enhanced error message helper with animations and better styling
+function showErrorMessage(message) {
+  const errorDiv = document.createElement('div');
+  errorDiv.style.cssText = `
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: linear-gradient(180deg, #fff, #fff8fb);
+    padding: 20px 30px;
+    border-radius: 15px;
+    box-shadow: 0 10px 40px rgba(255,107,154,0.2);
+    text-align: center;
+    z-index: 1000;
+    font-size: 16px;
+    color: #4a4a4a;
+    max-width: 80%;
+    border: 1px solid rgba(255,107,154,0.1);
+    animation: errorPopIn 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+  `;
+  
+  // Add emoji and style the message
+  const messageWithEmoji = `⚠️ ${message}`;
+  errorDiv.innerHTML = messageWithEmoji;
+  
+  // Add reload button if message mentions reload
+  if (message.toLowerCase().includes('tải lại')) {
+    const reloadButton = document.createElement('button');
+    reloadButton.textContent = '🔄 Tải lại trang';
+    reloadButton.style.cssText = `
+      margin-top: 15px;
+      padding: 8px 20px;
+      border: none;
+      border-radius: 8px;
+      background: var(--accent);
+      color: white;
+      cursor: pointer;
+      font-size: 14px;
+      transition: transform 0.2s;
+    `;
+    reloadButton.addEventListener('mouseover', () => {
+      reloadButton.style.transform = 'scale(1.05)';
+    });
+    reloadButton.addEventListener('mouseout', () => {
+      reloadButton.style.transform = 'scale(1)';
+    });
+    reloadButton.addEventListener('click', () => {
+      window.location.reload();
+    });
+    errorDiv.appendChild(reloadButton);
+  }
+
+  // Add animation keyframes
+  const style = document.createElement('style');
+  style.textContent = `
+    @keyframes errorPopIn {
+      0% { opacity: 0; transform: translate(-50%, -40%); }
+      100% { opacity: 1; transform: translate(-50%, -50%); }
+    }
+  `;
+  document.head.appendChild(style);
+  
+  document.body.appendChild(errorDiv);
+
+  // Auto-hide after 8 seconds if not a reload message
+  if (!message.toLowerCase().includes('tải lại')) {
+    setTimeout(() => {
+      errorDiv.style.animation = 'errorFadeOut 0.3s forwards';
+      setTimeout(() => {
+        document.body.removeChild(errorDiv);
+        document.head.removeChild(style);
+      }, 300);
+    }, 8000);
+  }
+}
+
+function resize() {
+  try {
+    const stage = document.getElementById('stage');
+    if (!stage || !canvas || !ctx) {
+      console.error('Required elements not found for resize');
+      return;
+    }
+
+    const rect = stage.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    
+    // Ensure we have valid dimensions
+    if (rect.width <= 0 || rect.height <= 0) {
+      console.error('Invalid stage dimensions:', rect);
+      return;
+    }
+
+    // Set canvas dimensions with error checking
+    try {
+      canvas.width = Math.floor(rect.width * dpr);
+      canvas.height = Math.floor(rect.height * dpr);
+      canvas.style.width = rect.width + 'px';
+      canvas.style.height = rect.height + 'px';
+      
+      // Apply DPR transform
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      
+      // Update global dimensions
+      W = rect.width;
+      H = rect.height;
+      
+      // Ensure crisp pixel art
+      ctx.imageSmoothingEnabled = false;
+      
+      // Force a re-render
+      if (typeof render === 'function') {
+        render();
+      }
+
+      // Reposition characters if needed
+      if (typeof placeCharacters === 'function') {
+        placeCharacters();
+      }
+
+    } catch(e) {
+      console.error('Canvas resize error:', e);
+      showCaption('Lỗi hiển thị. Vui lòng tải lại trang.', 3000);
+    }
+  } catch(e) {
+    console.error('Fatal resize error:', e);
+  }
+}
+
+// Debounce resize events
+let resizeTimeout;
+window.addEventListener('resize', () => {
+  if (resizeTimeout) {
+    clearTimeout(resizeTimeout);
+  }
+  resizeTimeout = setTimeout(resize, 100);
+});
+
+// Initial resize
+document.addEventListener('DOMContentLoaded', () => {
+  try {
+    // Check if game can start
+    if (!initializeCanvas()) {
+      showErrorMessage('Không thể bắt đầu trò chơi. Vui lòng tải lại trang hoặc thử trình duyệt khác.');
+      return;
+    }
+    resize();
+  } catch(e) {
+    console.error('Game initialization failed:', e);
+    showErrorMessage('Không thể khởi động trò chơi. Vui lòng tải lại trang.');
+  }
+
+  // Add beforeunload warning
+  window.addEventListener('beforeunload', (e) => {
+    if (scene && scene.flowerGiven) {
+      e.preventDefault();
+      e.returnValue = 'Bạn có chắc muốn rời khỏi trang? Tiến trình sẽ không được lưu.';
+      return e.returnValue;
+    }
+  });
+});
+
+// ------------------ Sprite generator (64x64) ------------------
+// We'll draw two sprites (her and you) into offscreen canvases at 64x64
+function makeSpriteHer(){
+  const s = 64; const off = document.createElement('canvas'); off.width=s; off.height=s; const g = off.getContext('2d');
+  
+  function rect(x,y,w,h,fill){ g.fillStyle=fill; g.fillRect(x,y,w,h); }
+  function circle(x,y,r,fill){ g.fillStyle=fill; g.beginPath(); g.arc(x,y,r,0,Math.PI*2); g.fill(); }
+
+  g.clearRect(0,0,s,s);
+
+  // Enhanced hair with more volume and shine
+  const mainHairGradient = g.createLinearGradient(32, 0, 32, 45);
+  mainHairGradient.addColorStop(0, '#1a1a1a');
+  mainHairGradient.addColorStop(0.7, '#0b0b0b');
+  mainHairGradient.addColorStop(1, '#000000');
+  g.fillStyle = mainHairGradient;
+
+  // Main hair shape with more natural flow
+  g.beginPath();
+  g.moveTo(6, 22);
+  g.bezierCurveTo(15, 5, 49, 5, 58, 22);
+  g.bezierCurveTo(62, 35, 58, 45, 58, 45);
+  g.quadraticCurveTo(32, 50, 6, 45);
+  g.bezierCurveTo(6, 45, 2, 35, 6, 22);
+  g.fill();
+
+  // Multiple hair highlights
+  const highlights = [
+    {x: 20, y: 15, w: 15, h: 8, a: -0.2},
+    {x: 35, y: 18, w: 12, h: 6, a: 0.2},
+    {x: 28, y: 25, w: 10, h: 4, a: 0}
+  ];
+
+  highlights.forEach(({x, y, w, h, a}) => {
+    g.save();
+    g.translate(x, y);
+    g.rotate(a);
+    const highlightGrad = g.createLinearGradient(-w/2, 0, w/2, 0);
+    highlightGrad.addColorStop(0, 'rgba(255,255,255,0)');
+    highlightGrad.addColorStop(0.5, 'rgba(255,255,255,0.12)');
+    highlightGrad.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = highlightGrad;
+    g.beginPath();
+    g.ellipse(-w/2, -h/2, w/2, h/2, 0, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+  });
+
+  // Enhanced face with better shading
+  const faceGradient = g.createRadialGradient(32, 28, 0, 32, 28, 14);
+  faceGradient.addColorStop(0, '#ffd7c0');
+  faceGradient.addColorStop(0.7, '#ffd7c0');
+  faceGradient.addColorStop(1, '#ffc5a8');
+  g.fillStyle = faceGradient;
+  g.beginPath();
+  g.ellipse(32, 30, 12, 14, 0, 0, Math.PI*2);
+  g.fill();
+
+  // Improved cheeks with softer gradient
+  ['26,34', '38,34'].forEach(pos => {
+    const [x, y] = pos.split(',').map(Number);
+    const blushGrad = g.createRadialGradient(x, y, 0, x, y, 5);
+    blushGrad.addColorStop(0, 'rgba(255,107,154,0.2)');
+    blushGrad.addColorStop(0.5, 'rgba(255,107,154,0.1)');
+    blushGrad.addColorStop(1, 'rgba(255,107,154,0)');
+    g.fillStyle = blushGrad;
+    g.beginPath();
+    g.ellipse(x, y, 5, 4, 0, 0, Math.PI*2);
+    g.fill();
+  });
+
+  // Enhanced eyes with more detail
+  ['25,30', '39,30'].forEach(pos => {
+    const [x, y] = pos.split(',').map(Number);
+    // White of eye
+    g.fillStyle = '#ffffff';
+    g.beginPath();
+    g.ellipse(x, y, 2.5, 2, 0, 0, Math.PI*2);
+    g.fill();
+    // Iris
+    g.fillStyle = '#4a4a4a';
+    g.beginPath();
+    g.ellipse(x, y, 1.5, 1.5, 0, 0, Math.PI*2);
+    g.fill();
+    // Pupil
+    g.fillStyle = '#000000';
+    g.beginPath();
+    g.ellipse(x, y, 0.8, 0.8, 0, 0, Math.PI*2);
+    g.fill();
+    // Catch light
+    g.fillStyle = '#ffffff';
+    g.beginPath();
+    g.ellipse(x-0.4, y-0.4, 0.3, 0.3, 0, 0, Math.PI*2);
+    g.fill();
+  });
+
+  // Improved eyelashes
+  g.strokeStyle = '#2a2a2a';
+  g.lineWidth = 0.5;
+  [25, 39].forEach(x => {
+    [-1, 0, 1].forEach(i => {
+      g.beginPath();
+      g.moveTo(x + i*1.5, 27.5);
+      g.quadraticCurveTo(x + i*1.5, 26.5, x + i*1.5 + (i*0.5), 26);
+      g.stroke();
+    });
+  });
+
+  // Enhanced glasses with reflection
+  g.strokeStyle = '#9b7c66';
+  g.lineWidth = 1.2;
+  ['25,30', '39,30'].forEach(pos => {
+    const [x, y] = pos.split(',').map(Number);
+    // Frame
+    g.beginPath();
+    g.ellipse(x, y, 6, 6, 0, 0, Math.PI*2);
+    g.stroke();
+    // Lens reflection
+    g.strokeStyle = 'rgba(255,255,255,0.3)';
+    g.beginPath();
+    g.ellipse(x-2, y-2, 2, 1, Math.PI/4, 0, Math.PI*2);
+    g.stroke();
+  });
+  // Bridge and temples
+  g.strokeStyle = '#9b7c66';
+  g.beginPath();
+  g.moveTo(31, 30);
+  g.lineTo(33, 30);
+  g.moveTo(19, 30);
+  g.quadraticCurveTo(16, 29, 14, 28);
+  g.moveTo(45, 30);
+  g.quadraticCurveTo(48, 29, 50, 28);
+  g.stroke();
+
+  // Improved nón lá with more detail
+  const hatGradient = g.createLinearGradient(32, -4, 32, 12);
+  hatGradient.addColorStop(0, '#f7e9d3');
+  hatGradient.addColorStop(1, '#e6cfad');
+  g.fillStyle = hatGradient;
+  g.beginPath();
+  g.moveTo(5, 12);
+  g.quadraticCurveTo(32, -6, 59, 12);
+  g.lineTo(5, 12);
+  g.fill();
+
+  // Hat pattern and details
+  g.strokeStyle = '#d4bc9a';
+  g.lineWidth = 0.3;
+  for(let i = 0; i < 8; i++) {
+    g.beginPath();
+    g.moveTo(5 + i*7.5, 12);
+    g.quadraticCurveTo(32, i === 3 || i === 4 ? -4 : -1, 59 - i*7.5, 12);
+    g.stroke();
+  }
+  // Circular patterns
+  for(let i = 0; i < 3; i++) {
+    g.beginPath();
+    g.arc(32, 6 + i*2, 15 - i*3, 0, Math.PI, true);
+    g.stroke();
+  }
+
+  // Enhanced uniform
+  // Improved shirt with better shading
+  const shirtGradient = g.createLinearGradient(20, 44, 44, 56);
+  shirtGradient.addColorStop(0, '#ffffff');
+  shirtGradient.addColorStop(0.5, '#f8f8f8');
+  shirtGradient.addColorStop(1, '#f0f0f0');
+  g.fillStyle = shirtGradient;
+  
+  // Shirt shape with subtle curve
+  g.beginPath();
+  g.moveTo(20, 44);
+  g.lineTo(44, 44);
+  g.quadraticCurveTo(44, 56, 44, 56);
+  g.lineTo(20, 56);
+  g.quadraticCurveTo(20, 56, 20, 44);
+  g.fill();
+
+  // Shirt details
+  g.strokeStyle = 'rgba(0,0,0,0.05)';
+  g.lineWidth = 0.5;
+  for(let i = 0; i < 3; i++) {
+    g.beginPath();
+    g.moveTo(26 + i*6, 44);
+    g.quadraticCurveTo(26 + i*6, 50, 26 + i*6, 56);
+    g.stroke();
+  }
+
+  // Enhanced collar
+  const collarGradient = g.createLinearGradient(32, 44, 32, 50);
+  collarGradient.addColorStop(0, '#ffdfe8');
+  collarGradient.addColorStop(1, '#ffcfdc');
+  g.fillStyle = collarGradient;
+  
+  // Left collar
+  g.beginPath();
+  g.moveTo(32, 44);
+  g.quadraticCurveTo(29, 46, 28, 50);
+  g.lineTo(32, 48);
+  g.closePath();
+  g.fill();
+  
+  // Right collar
+  g.beginPath();
+  g.moveTo(32, 44);
+  g.quadraticCurveTo(35, 46, 36, 50);
+  g.lineTo(32, 48);
+  g.closePath();
+  g.fill();
+
+  // Improved ribbon
+  const ribbonGradient = g.createLinearGradient(32, 46, 32, 49);
+  ribbonGradient.addColorStop(0, '#ff6b9a');
+  ribbonGradient.addColorStop(1, '#ff5286');
+  g.fillStyle = ribbonGradient;
+  g.beginPath();
+  g.moveTo(30, 46);
+  g.quadraticCurveTo(32, 45.5, 34, 46);
+  g.quadraticCurveTo(33, 48, 32, 49);
+  g.quadraticCurveTo(31, 48, 30, 46);
+  g.fill();
+
+  // Enhanced skirt with better pleats
+  const skirtGradient = g.createLinearGradient(20, 56, 20, 66);
+  skirtGradient.addColorStop(0, '#ffd6ea');
+  skirtGradient.addColorStop(0.7, '#ffbede');
+  skirtGradient.addColorStop(1, '#ffadd4');
+  g.fillStyle = skirtGradient;
+  
+  // Main skirt shape
+  g.beginPath();
+  g.moveTo(20, 56);
+  g.lineTo(44, 56);
+  g.quadraticCurveTo(44, 66, 44, 66);
+  g.lineTo(20, 66);
+  g.quadraticCurveTo(20, 66, 20, 56);
+  g.fill();
+
+  // Detailed pleats
+  g.strokeStyle = 'rgba(0,0,0,0.06)';
+  g.lineWidth = 0.5;
+  for(let i = 0; i < 8; i++) {
+    const x = 22 + i*3;
+    g.beginPath();
+    g.moveTo(x, 56);
+    g.quadraticCurveTo(x + 1, 61, x, 66);
+    g.stroke();
+  }
+
+  // Improved legs with natural shading
+  const legGradient = g.createLinearGradient(0, 66, 0, 76);
+  legGradient.addColorStop(0, '#ffd7c0');
+  legGradient.addColorStop(0.7, '#ffc5a8');
+  legGradient.addColorStop(1, '#ffb599');
+  g.fillStyle = legGradient;
+  
+  // Left leg
+  g.beginPath();
+  g.roundRect(26, 66, 4, 10, 1);
+  g.fill();
+  
+  // Right leg
+  g.beginPath();
+  g.roundRect(34, 66, 4, 10, 1);
+  g.fill();
+
+  // Enhanced shoes with more style
+  const shoeGradient = g.createLinearGradient(0, 76, 0, 80);
+  shoeGradient.addColorStop(0, '#3b3b3b');
+  shoeGradient.addColorStop(1, '#2d2d2d');
+  g.fillStyle = shoeGradient;
+  
+  // Left shoe
+  g.beginPath();
+  g.moveTo(24, 76);
+  g.lineTo(32, 76);
+  g.quadraticCurveTo(31.5, 78, 31, 80);
+  g.lineTo(25, 80);
+  g.quadraticCurveTo(24.5, 78, 24, 76);
+  g.fill();
+  
+  // Right shoe
+  g.beginPath();
+  g.moveTo(32, 76);
+  g.lineTo(40, 76);
+  g.quadraticCurveTo(39.5, 78, 39, 80);
+  g.lineTo(33, 80);
+  g.quadraticCurveTo(32.5, 78, 32, 76);
+  g.fill();
+
+  // Enhanced hands with better shape
+  g.fillStyle = '#ffd7c0';
+  [18, 46].forEach(x => {
+    g.beginPath();
+    g.ellipse(x, 51.5, 2.5, 2, 0, 0, Math.PI*2);
+    g.fill();
+    // Add finger detail
+    g.fillStyle = '#ffcdb3';
+    g.beginPath();
+    g.ellipse(x + (x < 32 ? 1 : -1), 52, 1, 1.2, 0, 0, Math.PI*2);
+    g.fill();
+  });
+
+  return off;
+}
+function makeSpriteYou(){
+  const s = 64; const off = document.createElement('canvas'); off.width=s; off.height=s; const g = off.getContext('2d');
+  g.clearRect(0,0,s,s);
+
+  // Enhanced hair with modern style
+  const hairGradients = [
+    {stops: ['#2b2b2b', '#3a3a3a'], y1: 6, y2: 34},
+    {stops: ['#1a1a1a', '#2b2b2b'], y1: 10, y2: 25}
+  ];
+
+  hairGradients.forEach(({stops, y1, y2}) => {
+    const grad = g.createLinearGradient(32, y1, 32, y2);
+    grad.addColorStop(0, stops[0]);
+    grad.addColorStop(1, stops[1]);
+    g.fillStyle = grad;
+    
+    g.beginPath();
+    g.moveTo(14, 20);
+    g.bezierCurveTo(20, 10, 44, 10, 50, 20);
+    g.bezierCurveTo(54, 28, 50, 34, 32, 34);
+    g.bezierCurveTo(14, 34, 10, 28, 14, 20);
+    g.fill();
+  });
+
+  // Hair highlights
+  const highlightPoints = [
+    {x: 24, y: 16, r: 8},
+    {x: 40, y: 16, r: 8},
+    {x: 32, y: 14, r: 6}
+  ];
+
+  highlightPoints.forEach(({x, y, r}) => {
+    const highlight = g.createRadialGradient(x, y, 0, x, y, r);
+    highlight.addColorStop(0, 'rgba(255,255,255,0.1)');
+    highlight.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = highlight;
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI*2);
+    g.fill();
+  });
+
+  // Enhanced face with better shading
+  const faceGradient = g.createRadialGradient(32, 28, 0, 32, 28, 14);
+  faceGradient.addColorStop(0, '#ffd7c0');
+  faceGradient.addColorStop(0.7, '#ffd7c0');
+  faceGradient.addColorStop(1, '#ffcdb3');
+  g.fillStyle = faceGradient;
+  g.beginPath();
+  g.ellipse(32, 30, 11, 13, 0, 0, Math.PI*2);
+  g.fill();
+
+  // Improved eyes with depth
+  [28, 36].forEach(x => {
+    // Eye white
+    g.fillStyle = '#ffffff';
+    g.beginPath();
+    g.ellipse(x, 28, 2, 1.5, x < 32 ? 0.1 : -0.1, 0, Math.PI*2);
+    g.fill();
+    
+    // Iris
+    g.fillStyle = '#2a2a2a';
+    g.beginPath();
+    g.ellipse(x + (x < 32 ? 0.3 : -0.3), 28, 1, 1, 0, 0, Math.PI*2);
+    g.fill();
+    
+    // Light reflection
+    g.fillStyle = '#ffffff';
+    g.beginPath();
+    g.ellipse(x + (x < 32 ? 0.5 : -0.5), 27.7, 0.3, 0.3, 0, 0, Math.PI*2);
+    g.fill();
+  });
+
+  // Enhanced eyebrows
+  g.strokeStyle = '#2a2a2a';
+  g.lineWidth = 1;
+  [[26,25,30], [34,25,38]].forEach(([x1,y,x2]) => {
+    g.beginPath();
+    g.moveTo(x1, y);
+    g.quadraticCurveTo(x1 + (x2-x1)/2, y-1, x2, y);
+    g.stroke();
+  });
+
+  // Improved smile
+  g.strokeStyle = '#cc9e88';
+  g.lineWidth = 1;
+  g.beginPath();
+  g.moveTo(30, 34);
+  g.quadraticCurveTo(32, 36, 34, 34);
+  g.stroke();
+  
+  // Subtle dimples
+  g.fillStyle = 'rgba(204,158,136,0.1)';
+  [29, 35].forEach(x => {
+    g.beginPath();
+    g.arc(x, 34, 1, 0, Math.PI*2);
+    g.fill();
+  });
+
+  // Enhanced shirt
+  const shirtGradient = g.createLinearGradient(20, 44, 44, 58);
+  shirtGradient.addColorStop(0, '#ffffff');
+  shirtGradient.addColorStop(0.5, '#f8f8f8');
+  shirtGradient.addColorStop(1, '#f0f0f0');
+  g.fillStyle = shirtGradient;
+
+  // Shirt with better shape
+  g.beginPath();
+  g.moveTo(20, 44);
+  g.lineTo(44, 44);
+  g.quadraticCurveTo(44, 51, 44, 58);
+  g.lineTo(20, 58);
+  g.quadraticCurveTo(20, 51, 20, 44);
+  g.fill();
+
+  // Shirt details
+  g.strokeStyle = 'rgba(0,0,0,0.05)';
+  g.lineWidth = 0.5;
+  
+  // Collar
+  [[24,44,28,48], [40,44,36,48]].forEach(([x1,y1,x2,y2]) => {
+    g.beginPath();
+    g.moveTo(x1, y1);
+    g.quadraticCurveTo(x1+(x2-x1)/2, y1+2, x2, y2);
+    g.stroke();
+  });
+
+  // Enhanced pants
+  const pantsGradient = g.createLinearGradient(20, 58, 20, 70);
+  pantsGradient.addColorStop(0, '#2f2f2f');
+  pantsGradient.addColorStop(0.7, '#262626');
+  pantsGradient.addColorStop(1, '#1a1a1a');
+  g.fillStyle = pantsGradient;
+
+  // Pants with better fit
+  g.beginPath();
+  g.moveTo(20, 58);
+  g.lineTo(44, 58);
+  g.quadraticCurveTo(44, 64, 44, 70);
+  g.lineTo(20, 70);
+  g.quadraticCurveTo(20, 64, 20, 58);
+  g.fill();
+
+  // Pants details
+  g.strokeStyle = 'rgba(255,255,255,0.05)';
+  g.lineWidth = 0.5;
+  for(let i = 0; i < 5; i++) {
+    const x = 24 + i*4;
+    g.beginPath();
+    g.moveTo(x, 58);
+    g.quadraticCurveTo(x+(i%2?1:-1), 64, x, 70);
+    g.stroke();
+  }
+
+  // Enhanced shoes
+  const shoeGradient = g.createLinearGradient(0, 70, 0, 74);
+  shoeGradient.addColorStop(0, '#2b2b2b');
+  shoeGradient.addColorStop(1, '#1a1a1a');
+  g.fillStyle = shoeGradient;
+
+  // Left shoe
+  g.beginPath();
+  g.moveTo(24, 70);
+  g.lineTo(32, 70);
+  g.quadraticCurveTo(31.5, 72, 31, 74);
+  g.lineTo(25, 74);
+  g.quadraticCurveTo(24.5, 72, 24, 70);
+  g.fill();
+
+  // Right shoe
+  g.beginPath();
+  g.moveTo(32, 70);
+  g.lineTo(40, 70);
+  g.quadraticCurveTo(39.5, 72, 39, 74);
+  g.lineTo(33, 74);
+  g.quadraticCurveTo(32.5, 72, 32, 70);
+  g.fill();
+
+  // Enhanced arm and hand
+  const armGradient = g.createLinearGradient(14, 48, 20, 51);
+  armGradient.addColorStop(0, '#ffd7c0');
+  armGradient.addColorStop(1, '#ffcdb3');
+  g.fillStyle = armGradient;
+  
+  g.beginPath();
+  g.moveTo(14, 48);
+  g.quadraticCurveTo(16, 47, 18, 48);
+  g.quadraticCurveTo(20, 49, 20, 51);
+  g.quadraticCurveTo(19, 52, 17, 52);
+  g.quadraticCurveTo(15, 51, 14, 48);
+  g.fill();
+
+  // Beautiful bouquet
+  g.save();
+  g.translate(22, 44);
+
+  // Enhanced stems
+  const stemGradient = g.createLinearGradient(-2, 8, 2, 18);
+  stemGradient.addColorStop(0, '#5b9b59');
+  stemGradient.addColorStop(1, '#4a8a48');
+  g.fillStyle = stemGradient;
+  
+  g.beginPath();
+  g.moveTo(-2, 8);
+  g.lineTo(2, 8);
+  g.quadraticCurveTo(3, 13, 2, 18);
+  g.lineTo(-2, 18);
+  g.quadraticCurveTo(-3, 13, -2, 8);
+  g.fill();
+
+  // Detailed leaves
+  const leafGradient = g.createLinearGradient(0, 10, 0, 16);
+  leafGradient.addColorStop(0, '#4a8a48');
+  leafGradient.addColorStop(1, '#3a7a38');
+  g.fillStyle = leafGradient;
+
+  [-1, 1].forEach(side => {
+    g.save();
+    g.translate(side * 3, 12);
+    g.rotate(side * 0.4);
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.quadraticCurveTo(side * 4, 2, side * 2, 6);
+    g.quadraticCurveTo(0, 5, 0, 0);
+    g.fill();
+    // Leaf vein
+    g.strokeStyle = 'rgba(255,255,255,0.2)';
+    g.lineWidth = 0.5;
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.quadraticCurveTo(side * 2, 3, side * 1, 5);
+    g.stroke();
+    g.restore();
+  });
+
+  // Beautiful flowers with enhanced details
+  const flowers = [
+    {color: ['#ff6b9a', '#ff4081'], pos: -8},
+    {color: ['#ffd14d', '#ffb300'], pos: -4},
+    {color: ['#6bd3ff', '#2196f3'], pos: 0},
+    {color: ['#d88bff', '#9c27b0'], pos: 4},
+    {color: ['#fff', '#f0f0f0'], pos: 8}
+  ];
+
+  flowers.forEach(({color, pos}) => {
+    // Flower glow
+    const glowGrad = g.createRadialGradient(pos, 4, 0, pos, 4, 6);
+    glowGrad.addColorStop(0, color[0] + '33');
+    glowGrad.addColorStop(1, color[0] + '00');
+    g.fillStyle = glowGrad;
+    g.beginPath();
+    g.arc(pos, 4, 6, 0, Math.PI*2);
+    g.fill();
+
+    // Petals
+    for(let i = 0; i < 5; i++) {
+      const angle = (i/5) * Math.PI * 2;
+      const petalGrad = g.createRadialGradient(
+        pos + Math.cos(angle)*2,
+        4 + Math.sin(angle)*2,
+        0,
+        pos + Math.cos(angle)*2,
+        4 + Math.sin(angle)*2,
+        3
+      );
+      petalGrad.addColorStop(0, color[0]);
+      petalGrad.addColorStop(1, color[1]);
+      g.fillStyle = petalGrad;
+      
+      g.save();
+      g.translate(pos, 4);
+      g.rotate(angle);
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.quadraticCurveTo(2, -1, 3, -3);
+      g.quadraticCurveTo(1, -4, 0, -4);
+      g.quadraticCurveTo(-1, -4, -3, -3);
+      g.quadraticCurveTo(-2, -1, 0, 0);
+      g.fill();
+      
+      // Petal highlight
+      g.strokeStyle = 'rgba(255,255,255,0.3)';
+      g.lineWidth = 0.5;
+      g.beginPath();
+      g.moveTo(0, -1);
+      g.quadraticCurveTo(1, -2, 1, -3);
+      g.stroke();
+      g.restore();
+    }
+
+    // Flower center
+    const centerGrad = g.createRadialGradient(pos, 4, 0, pos, 4, 1.5);
+    centerGrad.addColorStop(0, '#fff9c4');
+    centerGrad.addColorStop(1, '#ffd54f');
+    g.fillStyle = centerGrad;
+    g.beginPath();
+    g.arc(pos, 4, 1.5, 0, Math.PI*2);
+    g.fill();
+  });
+
+  g.restore();
+  return off;
+}
+
+const spriteHer = makeSpriteHer();
+const spriteYou = makeSpriteYou();
+
+// create scaled sprites for smooth pixelated look
+function drawSpriteTo(ctx, sprite, x,y, scale=1, flip=false){
+  ctx.save();
+  if (flip){ ctx.translate(x+64*scale, y); ctx.scale(-1,1); ctx.drawImage(sprite, 0,0,64,64, 0,0,64*scale,64*scale); }
+  else ctx.drawImage(sprite,0,0,64,64,x,y,64*scale,64*scale);
+  ctx.restore();
+}
+
+// ------------------ Scene & Player ------------------
+const scene = {
+  player: { x: 120, y: 0, speed: 140, dir:1, frame:0, walking:false },
+  npc: { x: 820, y: 0 },
+  flowerGiven: false,
+  time: 0,
+  sparkles: [],
+  stage: 0, // Để theo dõi tiến trình câu chuyện
+  butterflies: [], // Thêm bướm bay lượn
+  flowers: [], // Hoa rơi
+  dialogueShown: false,
+  dialogTriggered: false // Trạng thái để theo dõi việc kích hoạt hội thoại
+};
+
+function createSparkle(x, y) {
+  const colors = [
+    '#ff6b9a', // pink
+    '#ffd14d', // gold
+    '#6bd3ff', // light blue
+    '#d88bff', // purple
+    '#ff9a9e'  // coral
+  ];
+  
+  const particles = Math.floor(3 + Math.random() * 3);
+  for(let i = 0; i < particles; i++) {
+    const angle = (Math.random() * Math.PI * 2);
+    const speed = 1 + Math.random() * 2;
+    scene.sparkles.push({
+      x, y,
+      life: 1,
+      size: 3 + Math.random() * 4,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 1,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      rotation: Math.random() * Math.PI * 2,
+      rotationSpeed: (Math.random() - 0.5) * 0.2,
+      type: Math.random() > 0.7 ? 'star' : 'circle',
+      scale: 0.8 + Math.random() * 0.4
+    });
+  }
+  
+  // Play sparkle sound
+  try {
+    if (typeof playSound === 'function') playSound('sparkle', 0.1);
+  } catch(e) {}
+}
+
+function createMultipleSparkles(x, y) {
+  for(let i = 0; i < 20; i++) {
+    setTimeout(() => {
+      createSparkle(
+        x + Math.random() * 100 - 50,
+        y + Math.random() * 50 - 25
+      );
+    }, i * 50);
+  }
+}
+
+function createHeartShower() {
+  for(let i = 0; i < 15; i++) {
+    setTimeout(() => {
+      scene.sparkles.push({
+        x: Math.random() * W,
+        y: -20,
+        life: 1,
+        size: 8 + Math.random() * 8,
+        vx: (Math.random() - 0.5) * 1,
+        vy: 2 + Math.random() * 2,
+        isHeart: true,
+        rotation: Math.random() * Math.PI * 2
+      });
+    }, i * 200);
+  }
+}
+
+function createGrandFinale() {
+  // Bướm bay ra
+  for(let i = 0; i < 8; i++) {
+    setTimeout(() => {
+      scene.butterflies.push(createButterfly(
+        scene.player.x,
+        scene.player.y - 50
+      ));
+    }, i * 300);
+  }
+  
+  // Mưa hoa
+  for(let i = 0; i < 30; i++) {
+    setTimeout(() => {
+      scene.flowers.push(createFallingFlower(
+        Math.random() * W
+      ));
+    }, i * 100);
+  }
+  
+  // Hiệu ứng lấp lánh
+  for(let i = 0; i < 50; i++) {
+    setTimeout(() => {
+      createSparkle(
+        Math.random() * W,
+        Math.random() * H * 0.7
+      );
+    }, i * 50);
+  }
+}
+
+function updateSparkles(dt) {
+  for (let i = scene.sparkles.length - 1; i >= 0; i--) {
+    const sparkle = scene.sparkles[i];
+    sparkle.life -= dt * 1.5;
+    sparkle.x += sparkle.vx;
+    sparkle.y += sparkle.vy;
+    sparkle.vy += dt * 2; // gravity
+    if (sparkle.life <= 0) {
+      scene.sparkles.splice(i, 1);
+    }
+  }
+}
+
+function drawSparkles(ctx) {
+  ctx.save();
+  for (const sparkle of scene.sparkles) {
+    ctx.globalAlpha = sparkle.life;
+    ctx.fillStyle = sparkle.color;
+    
+    ctx.save();
+    ctx.translate(sparkle.x, sparkle.y);
+    ctx.rotate(sparkle.rotation);
+    ctx.scale(sparkle.scale, sparkle.scale);
+    
+    if (sparkle.type === 'star') {
+      // Draw star
+      const spikes = 5;
+      const outerRadius = sparkle.size;
+      const innerRadius = sparkle.size * 0.4;
+      
+      ctx.beginPath();
+      for(let i = 0; i < spikes * 2; i++) {
+        const radius = i % 2 === 0 ? outerRadius : innerRadius;
+        const angle = (i * Math.PI) / spikes;
+        const x = Math.cos(angle) * radius;
+        const y = Math.sin(angle) * radius;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fill();
+      
+      // Add glow effect
+      ctx.shadowColor = sparkle.color;
+      ctx.shadowBlur = 5;
+      ctx.fill();
+    } else {
+      // Draw circle with gradient
+      const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, sparkle.size);
+      gradient.addColorStop(0, sparkle.color);
+      gradient.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = gradient;
+      ctx.beginPath();
+      ctx.arc(0, 0, sparkle.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    
+    ctx.restore();
+    
+    // Update rotation
+    sparkle.rotation += sparkle.rotationSpeed;
+  }
+  ctx.restore();
+}
+
+function placeCharacters(){
+  // place on path baseline
+  const baseline = H*0.6 - 24; // visual baseline
+  scene.player.y = baseline - 64*0.6; // visual offset to center sprite
+  scene.npc.y = baseline - 64*0.6;
+}
+placeCharacters();
+
+// Input
+const keys = {};
+window.addEventListener('keydown', e=>{ keys[e.key]=true; });
+window.addEventListener('keyup', e=>{ keys[e.key]=false; });
+
+canvas.addEventListener('touchstart', e=>{ 
+  e.preventDefault(); 
+  const t = e.touches[0]; 
+  const r = canvas.getBoundingClientRect(); 
+  const cx = t.clientX - r.left; 
+  if (cx > r.width/2) keys['ArrowRight']=true; 
+  else keys['ArrowLeft']=true;
+}, {passive: false});
+
+canvas.addEventListener('touchmove', e=>{ 
+  e.preventDefault();
+}, {passive: false});
+
+canvas.addEventListener('touchend', e=>{ 
+  e.preventDefault();
+  keys['ArrowLeft']=false; 
+  keys['ArrowRight']=false; 
+}, {passive: false});
+canvas.addEventListener('click', e=>{ const r=canvas.getBoundingClientRect(); const cx=e.clientX-r.left; if (cx>r.width*0.6) { scene.player.x += 40; scene.player.dir=1 } else if (cx<r.width*0.4) { scene.player.x -= 40; scene.player.dir=-1 } });
+
+// caption helper
+let captionTimeout=null;
+function showCaption(text,duration=6000){ captionEl.style.display='block'; captionEl.textContent=text; if (captionTimeout) clearTimeout(captionTimeout); captionTimeout=setTimeout(()=>{ captionEl.style.display='none'; }, duration); }
+
+// ------------------ Music (gentle ambient using WebAudio) ------------------
+let audioCtx=null, oscillators=[];
+function startMusic(){ 
+  try {
+    if (audioCtx) return;
+    audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    const g = audioCtx.createGain();
+    g.gain.value = 0.05;
+    g.connect(audioCtx.destination);
+    const freqs = [220,277.18,329.63];
+    for(let f of freqs){
+      const o = audioCtx.createOscillator();
+      o.type = 'sine';
+      o.frequency.value = f;
+      const ftr = audioCtx.createBiquadFilter();
+      ftr.type = 'lowpass';
+      ftr.frequency.value = 900;
+      o.connect(ftr);
+      ftr.connect(g);
+      o.start();
+      oscillators.push(o);
+    }
+  } catch(e) {
+    console.warn('Audio not supported:', e);
+    musicBtn.style.display = 'none';
+  }
+}
+function stopMusic(){ if(!audioCtx) return; for(let o of oscillators) try{o.stop()}catch(e){} audioCtx.close(); audioCtx=null; oscillators=[]; }
+musicBtn.addEventListener('click', ()=>{ if (!audioCtx){ startMusic(); musicBtn.textContent='Tắt nhạc'; } else { stopMusic(); musicBtn.textContent='Bật nhạc'; } });
+
+// ------------------ Render & Update ------------------
+let last = performance.now();
+let frameId;
+
+function gameLoop(now){ 
+  try {
+    // Ensure we have a valid timestamp
+    if (!Number.isFinite(now)) {
+      now = performance.now();
+    }
+    
+    // Calculate and cap delta time
+    const dt = Math.min((now-last)/1000, 0.1);
+    last = now;
+
+    // Validate game state before updating
+    if (!scene || !scene.player || !scene.npc) {
+      throw new Error('Trạng thái trò chơi không hợp lệ');
+    }
+
+    // Run game updates with error checking
+    try {
+      update(dt);
+    } catch(updateError) {
+      console.warn('Update error:', updateError);
+      showErrorMessage('Đã xảy ra lỗi khi cập nhật trò chơi. Đang thử khôi phục...');
+      // Attempt to fix common update issues
+      try {
+        placeCharacters();
+        resize();
+      } catch(e) {
+        console.error('Could not recover update:', e);
+      }
+    }
+
+    try {
+      render();
+    } catch(renderError) {
+      console.warn('Render error:', renderError);
+      showErrorMessage('Đã xảy ra lỗi khi hiển thị. Đang thử khôi phục...');
+      // Attempt to fix common render issues
+      try {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        resize();
+      } catch(e) {
+        console.error('Could not recover render:', e);
+      }
+    }
+
+    // Request next frame if not stopping
+    if (!window.stopGame) {
+      frameId = requestAnimationFrame(gameLoop);
+    }
+
+  } catch(e) {
+    console.error('Critical game loop error:', e);
+    if (frameId) {
+      cancelAnimationFrame(frameId);
+      
+      // Show detailed error message
+      showErrorMessage('Trò chơi gặp lỗi nghiêm trọng. Vui lòng tải lại trang để tiếp tục.');
+      
+      // Try to recover game state
+      try {
+        // Reset all game state
+        scene = {
+          player: { x: 120, y: 0, speed: 140, dir:1, frame:0, walking:false },
+          npc: { x: 820, y: 0 },
+          flowerGiven: false,
+          time: 0,
+          sparkles: [],
+          stage: 0,
+          butterflies: [],
+          flowers: [],
+          dialogueShown: false
+        };
+        
+        // Reset canvas
+        if (canvas && ctx) {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        // Try to restart game loop
+        placeCharacters();
+        resize();
+        last = performance.now();
+        window.stopGame = false;
+        frameId = requestAnimationFrame(gameLoop);
+      } catch(recoveryError) {
+        console.error('Could not recover from error:', recoveryError);
+        showErrorMessage('Không thể khôi phục trò chơi. Vui lòng tải lại trang.');
+        window.stopGame = true;
+      }
+    }
+  }
+}
+
+function update(dt){ 
+  scene.time += dt;
+  updateSparkles(dt);
+  
+  // Update transition state
+  if (scene.transition) {
+    scene.transition.progress += dt / scene.transition.duration;
+    if (scene.transition.progress >= 1) {
+      scene.transition = null;
+    }
+  }
+  
+  // Butterfly updates with improved behavior
+  if (scene.butterflies.length < 5 && Math.random() < 0.02) {
+    scene.butterflies.push(createButterfly(
+      Math.random() * W,
+      H * 0.3 + Math.random() * (H * 0.3)
+    ));
+  }
+  
+  for (let i = scene.butterflies.length - 1; i >= 0; i--) {
+    const butterfly = scene.butterflies[i];
+    butterfly.time += dt;
+    
+    // More natural butterfly movement
+    butterfly.x += Math.sin(butterfly.time) * butterfly.speed;
+    butterfly.y += (Math.cos(butterfly.time * 0.5) * butterfly.speed) / 2;
+    butterfly.rotation = Math.sin(butterfly.time * 2) * 0.2;
+    
+    // Add slight hover effect
+    butterfly.y += Math.sin(scene.time * 2 + i) * 0.5;
+    
+    if (butterfly.x < -50 || butterfly.x > W + 50) {
+      scene.butterflies.splice(i, 1);
+    }
+  }
+  
+  // Enhanced falling flower behavior
+  if (Math.random() < 0.03) {
+    scene.flowers.push(createFallingFlower(Math.random() * W));
+  }
+  
+  for (let i = scene.flowers.length - 1; i >= 0; i--) {
+    const flower = scene.flowers[i];
+    
+    // Add wind effect
+    const windStrength = Math.sin(scene.time * 0.5) * 0.5;
+    flower.horizontalSpeed += windStrength * dt;
+    flower.horizontalSpeed *= 0.99; // Damping
+    
+    flower.y += flower.fallSpeed;
+    flower.x += flower.horizontalSpeed;
+    flower.rotation += flower.rotationSpeed;
+    
+    // Add slight swaying
+    flower.rotation += Math.sin(scene.time + i) * 0.02;
+    
+    if (flower.y > H + 20) {
+      scene.flowers.splice(i, 1);
+    }
+  }
+  
+  // Character interaction updates
+  if (!scene.flowerGiven && Math.abs(scene.npc.x - scene.player.x) < 80) {
+    startTransition(() => {
+      scene.flowerGiven = true;
+      scene.giveTime = 0;
+      scene.stage = 1;
+      createGrandFinale();
+    });
+  }
+  
+  // Move NPCs with smooth interpolation
+  if (scene.flowerGiven) {
+    const targetX = W * 0.5;
+    const dx = targetX - scene.npc.x;
+    if (Math.abs(dx) > 1) {
+      scene.npc.x += dx * dt * 2;
+    }
+  }
+}
+
+function startTransition(onComplete) {
+  if (scene.transition) return;
+  scene.transition = {
+    progress: 0,
+    duration: 1.5,
+    onComplete: onComplete
+  };
+  
+  // Create initial sparkle effect
+  for (let i = 0; i < 10; i++) {
+    setTimeout(() => {
+      createSparkle(
+        scene.player.x + Math.random() * 40 - 20,
+        scene.player.y - 30 + Math.random() * 20
+      );
+    }, i * 50);
+  }
+}
+  
+  // input with smooth acceleration
+  scene.player.walking = false; 
+  let moved = false;
+  const acceleration = 800;
+  const deceleration = 1200;
+  
+  if (keys['ArrowLeft']||keys['a']){ 
+    scene.player.speed = Math.min(scene.player.speed + acceleration * dt, 240);
+    scene.player.x -= scene.player.speed*dt; 
+    scene.player.dir=-1; 
+    scene.player.walking=true; 
+    moved=true;
+  } else if (keys['ArrowRight']||keys['d']){ 
+    scene.player.speed = Math.min(scene.player.speed + acceleration * dt, 240);
+    scene.player.x += scene.player.speed*dt; 
+    scene.player.dir=1; 
+    scene.player.walking=true; 
+    moved=true;
+  } else {
+    scene.player.speed = Math.max(0, scene.player.speed - deceleration * dt);
+  }
+  // clamp to path
+  const leftLimit = 60; const rightLimit = W-60-64*0.8;
+  scene.player.x = Math.max(leftLimit, Math.min(scene.player.x, rightLimit));
+
+  // walking animation frame toggle
+  if (scene.player.walking) scene.player.frame = (Math.floor(scene.time*8) % 2);
+  else scene.player.frame = 0;
+
+  // Kiểm tra khoảng cách và tiến trình câu chuyện
+  if (!scene.flowerGiven && Math.abs(scene.npc.x - scene.player.x) < 80) { 
+    scene.flowerGiven = true; 
+    scene.giveTime = 0;
+    scene.stage = 1;
+    
+    // Chuỗi tin nhắn theo tiến trình câu chuyện
+    const storySequence = [
+      {
+        message: "Những bông hoa này, tuy nhỏ bé... 🌸",
+        duration: 4000,
+        effect: () => {
+          createMultipleSparkles(scene.player.x, scene.player.y - 50);
+        }
+      },
+      {
+        message: "Nhưng chứa đựng lời chúc chân thành nhất... 💝",
+        duration: 4000,
+        effect: () => {
+          for(let i = 0; i < 3; i++) {
+            scene.butterflies.push(createButterfly(
+              scene.player.x + Math.random() * 100 - 50,
+              scene.player.y - Math.random() * 50
+            ));
+          }
+        }
+      },
+      {
+        message: "Chúc em luôn xinh đẹp, rạng rỡ và tự tin ✨",
+        duration: 4000,
+        effect: () => {
+          for(let i = 0; i < 10; i++) {
+            setTimeout(() => {
+              scene.flowers.push(createFallingFlower(
+                scene.player.x + Math.random() * 200 - 100
+              ));
+            }, i * 200);
+          }
+        }
+      },
+      {
+        message: "Chúc em sớm đạt được ước mơ của mình 🌟",
+        duration: 4000,
+        effect: () => {
+          createHeartShower();
+        }
+      },
+      {
+        message: "Và có một ngày 20/10 thật hạnh phúc! 💐",
+        duration: 5000,
+        effect: () => {
+          createGrandFinale();
+        }
+      }
+    ];
+    
+    let sequenceIndex = 0;
+    const playSequence = () => {
+      if (sequenceIndex < storySequence.length) {
+        const current = storySequence[sequenceIndex];
+        showCaption(current.message, current.duration);
+        if (current.effect) current.effect();
+        
+        sequenceIndex++;
+        setTimeout(playSequence, current.duration);
+      }
+    };
+    
+    playSequence();
+  }
+  if (scene.flowerGiven) {
+    scene.giveTime += dt;
+    // Add sparkle effects when flowers are given
+    if (Math.random() < 0.1) {
+      createSparkle(scene.player.x + Math.random() * 40 - 20, scene.player.y - Math.random() * 40);
+    }
+  }
+}
+
+function render(){
+  // clear
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  
+  // Enhanced sky with multiple gradients and ambient animation
+  const timeOfDay = (Math.sin(scene.time * 0.1) + 1) * 0.5;
+  const baseHue = 330;
+  
+  // Base gradient
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, `hsl(${baseHue + timeOfDay * 10}, 95%, 97%)`);
+  g.addColorStop(1, `hsl(${baseHue + timeOfDay * 5}, 90%, 94%)`);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  
+  // Add subtle ambient glow
+  const glowRadius = Math.min(W, H) * 0.6;
+  const ambientGlow = ctx.createRadialGradient(
+    W * 0.5, H * 0.3, 0,
+    W * 0.5, H * 0.3, glowRadius
+  );
+  ambientGlow.addColorStop(0, `hsla(${baseHue}, 100%, 85%, 0.1)`);
+  ambientGlow.addColorStop(1, 'hsla(0, 0%, 100%, 0)');
+  ctx.fillStyle = ambientGlow;
+  ctx.fillRect(0, 0, W, H);
+  
+  // Add soft light rays
+  ctx.save();
+  ctx.globalAlpha = 0.03;
+  for (let i = 0; i < 12; i++) {
+    const angle = (i / 12) * Math.PI * 2 + scene.time * 0.1;
+    ctx.beginPath();
+    ctx.moveTo(W * 0.5, H * 0.3);
+    ctx.lineTo(
+      W * 0.5 + Math.cos(angle) * W,
+      H * 0.3 + Math.sin(angle) * H
+    );
+    ctx.strokeStyle = `hsla(${baseHue}, 100%, 85%, 0.5)`;
+    ctx.lineWidth = 50 + Math.sin(scene.time + i) * 20;
+    ctx.stroke();
+  }
+  ctx.restore();
+  
+  // Vẽ mây
+  ctx.fillStyle = 'rgba(255,255,255,0.8)';
+  for(let i = 0; i < 3; i++) {
+    const x = ((scene.time * (20 + i * 10)) % (W + 300)) - 150;
+    const y = H * (0.2 + i * 0.15);
+    drawCloud(ctx, x, y, 80 + i * 20);
+  }
+  
+  // Enhanced background hills with depth and detail
+  function drawHill(x, y, width, height, colors, detail = 0) {
+    const points = [];
+    const segments = 50;
+    
+    // Generate hill points with natural variation
+    for (let i = 0; i <= segments; i++) {
+      const px = x - width/2 + (width * i/segments);
+      let py = y;
+      
+      // Add subtle variation to height
+      if (detail > 0) {
+        py += Math.sin(i/2 + scene.time) * detail;
+        py += Math.sin(i/4 - scene.time * 0.5) * detail * 0.5;
+      }
+      
+      points.push([px, py]);
+    }
+    
+    // Draw hill with gradient and shadow
+    ctx.save();
+    
+    // Add subtle shadow
+    ctx.shadowColor = 'rgba(0,0,0,0.1)';
+    ctx.shadowBlur = 20;
+    ctx.shadowOffsetY = 10;
+    
+    // Create and apply gradient
+    const gradient = ctx.createLinearGradient(x, y - height, x, y + height/2);
+    colors.forEach((color, i) => {
+      gradient.addColorStop(i/(colors.length-1), color);
+    });
+    ctx.fillStyle = gradient;
+    
+    // Draw hill shape
+    ctx.beginPath();
+    ctx.moveTo(points[0][0], H);
+    points.forEach(point => {
+      ctx.lineTo(point[0], point[1]);
+    });
+    ctx.lineTo(points[points.length-1][0], H);
+    ctx.closePath();
+    ctx.fill();
+    
+    // Add highlight on top
+    ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    points.forEach((point, i) => {
+      if (i === 0) ctx.moveTo(point[0], point[1]);
+      else ctx.lineTo(point[0], point[1]);
+    });
+    ctx.stroke();
+    
+    ctx.restore();
+  }
+  
+  // Draw multiple hills with different colors and depths
+  drawHill(W*0.3, H*0.55, W*0.8, 80, ['#fff5fa', '#ffe4f0', '#ffd6e5'], 5);
+  drawHill(W*0.7, H*0.6, W*0.9, 90, ['#fff3f8', '#ffe9f2', '#ffd9e7'], 8);
+  drawHill(W*0.5, H*0.58, W*0.7, 70, ['#fff6fb', '#ffe7f1', '#ffdbe8'], 3);
+
+  // Enhanced path with lighting and detail
+  const pathY = H*0.6;
+  
+  // Draw main path with gradient and glow
+  const pathGradient = ctx.createLinearGradient(0, pathY, 0, H);
+  pathGradient.addColorStop(0, '#fff6fb');
+  pathGradient.addColorStop(0.7, '#fff0f6');
+  pathGradient.addColorStop(1, '#ffe9f2');
+  ctx.fillStyle = pathGradient;
+  ctx.fillRect(0, pathY, W, H-pathY);
+  
+  // Add path glow
+  const pathGlow = ctx.createLinearGradient(0, pathY-30, 0, pathY);
+  pathGlow.addColorStop(0, 'rgba(255,255,255,0)');
+  pathGlow.addColorStop(1, 'rgba(255,255,255,0.3)');
+  ctx.fillStyle = pathGlow;
+  ctx.fillRect(0, pathY-30, W, 30);
+  
+  // Draw detailed center path
+  ctx.save();
+  const centerPath = ctx.createLinearGradient(0, pathY-20, 0, pathY+20);
+  centerPath.addColorStop(0, '#fff4f9');
+  centerPath.addColorStop(0.5, '#ffeef6');
+  centerPath.addColorStop(1, '#ffe9f2');
+  ctx.fillStyle = centerPath;
+  
+  // Draw center path with curved edges
+  ctx.beginPath();
+  ctx.moveTo(W*0.06, pathY-20);
+  ctx.lineTo(W*0.94, pathY-20);
+  ctx.quadraticCurveTo(W*0.96, pathY-20, W*0.96, pathY);
+  ctx.quadraticCurveTo(W*0.96, pathY+20, W*0.94, pathY+20);
+  ctx.lineTo(W*0.06, pathY+20);
+  ctx.quadraticCurveTo(W*0.04, pathY+20, W*0.04, pathY);
+  ctx.quadraticCurveTo(W*0.04, pathY-20, W*0.06, pathY-20);
+  ctx.fill();
+  
+  // Add subtle tile patterns
+  ctx.strokeStyle = 'rgba(0,0,0,0.02)';
+  ctx.lineWidth = 1;
+  for(let i = 0; i < 24; i++) {
+    const x = W*0.06 + i*(W*0.88/24);
+    const offset = Math.sin(scene.time + i * 0.2) * 2;
+    
+    ctx.beginPath();
+    ctx.moveTo(x, pathY-20);
+    ctx.lineTo(x + offset, pathY+20);
+    ctx.stroke();
+  }
+  
+  // Add subtle horizontal lines
+  ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+  for(let i = 0; i < 3; i++) {
+    const y = pathY - 10 + i * 15;
+    ctx.beginPath();
+    ctx.moveTo(W*0.06, y);
+    ctx.lineTo(W*0.94, y);
+    ctx.stroke();
+  }
+  
+  // Add path edge highlights
+  ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(W*0.06, pathY-20);
+  ctx.lineTo(W*0.94, pathY-20);
+  ctx.stroke();
+  
+  ctx.restore();
+
+  // Enhanced flowers along path
+  ctx.save();
+  const flowerCount = 20;
+  for(let i = 0; i < flowerCount; i++) {
+    const baseX = W*0.06 + i*(W*0.88/flowerCount);
+    const shift = Math.sin(scene.time*1.5 + i*0.5) * 6;
+    const baseY = pathY-28 + (i%3)*4;
+    
+    // Add flower glow
+    const glowGradient = ctx.createRadialGradient(
+      baseX + shift, baseY, 0,
+      baseX + shift, baseY, 15
+    );
+    glowGradient.addColorStop(0, 'rgba(255,107,154,0.1)');
+    glowGradient.addColorStop(1, 'rgba(255,107,154,0)');
+    ctx.fillStyle = glowGradient;
+    ctx.beginPath();
+    ctx.arc(baseX + shift, baseY, 15, 0, Math.PI*2);
+    ctx.fill();
+    
+    // Draw enhanced flower
+    const flowerScale = 0.8 + Math.sin(scene.time + i) * 0.1;
+    drawLittleFlower(
+      baseX + shift,
+           baseY,
+      undefined,
+      flowerScale,
+      scene.time + i
+    );
+    
+    // Add occasional sparkles
+    if(Math.random() < 0.02) {
+      createSparkle(baseX + shift, baseY);
+    }
+  }
+  ctx.restore();
+  
+  // Add floating particles
+  ctx.save();
+  ctx.globalAlpha = 0.4;
+  for(let i = 0; i < 10; i++) {
+    const x = (scene.time * (20 + i * 5)) % W;
+    const y = pathY - 10 + Math.sin(scene.time + i) * 15;
+    const size = 2 + Math.sin(scene.time * 2 + i) * 1;
+    
+    ctx.fillStyle = `hsla(${330 + i*5}, 100%, 85%, 0.3)`;
+    ctx.beginPath();
+    ctx.arc(x, y, size, 0, Math.PI*2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // draw npc (you)
+  const npcScale = 0.9; const npcX = scene.npc.x; const npcY = scene.npc.y;
+  drawSpriteTo(ctx, spriteYou, npcX, npcY, npcScale, true);
+  // draw bouquet sparkle if giving
+  if (scene.flowerGiven && scene.giveTime < 2){ const t = scene.giveTime; ctx.save(); ctx.globalAlpha = 0.8 - t*0.3; ctx.translate(npcX+20, npcY-14); ctx.beginPath(); ctx.arc(0,0, (1.6 - t*0.6)*20,0,Math.PI*2); ctx.fillStyle='rgba(255,230,255,0.25)'; ctx.fill(); ctx.restore(); }
+
+  // draw player (her)
+  const playerScale = 0.9; drawSpriteTo(ctx, spriteHer, scene.player.x, scene.player.y, playerScale, scene.player.dir<0);
+
+  // if flower given show hearts with enhanced animation
+  if (scene.flowerGiven){ 
+    const t = scene.time*2; 
+    for(let i=0;i<5;i++){ 
+      const hx = scene.player.x + Math.sin(t + i)*10 + (i-2)*8; 
+      const hy = scene.player.y - 30 - i*8 - Math.abs(Math.sin(t*1.2+i))*6; 
+      const scale = 8 + Math.sin(t*1.5 + i)*1.5;
+      drawHeart(ctx, hx, hy, scale); 
+    }
+  }
+
+  // Draw butterflies
+  for (const butterfly of scene.butterflies) {
+    drawButterfly(ctx, butterfly);
+  }
+  
+  // Draw falling flowers
+  for (const flower of scene.flowers) {
+    ctx.save();
+    ctx.translate(flower.x, flower.y);
+    ctx.rotate(flower.rotation);
+    drawLittleFlower(0, 0, flower.color, flower.scale);
+    ctx.restore();
+  }
+  
+  // Draw sparkles on top of everything
+  drawSparkles(ctx);
+  
+  // Draw story progression effects
+  if (scene.stage === 0 && !scene.dialogueShown) {
+    showStoryBox("Hôm nay là một ngày đặc biệt...", 3000);
+    scene.dialogueShown = true;
+  }
+}
+
+// Vẽ mây
+function drawCloud(ctx, x, y, size) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(size/100, size/100);
+  
+  // Vẽ các phần của mây
+  for(let i = 0; i < 5; i++) {
+    const dx = i * 20 - 40;
+    const dy = Math.sin(i * 1.5) * 10;
+    const radius = 25 + Math.sin(i * 2.5) * 10;
+    ctx.beginPath();
+    ctx.arc(dx, dy, radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  
+  ctx.restore();
+}
+
+// Hiện hộp thoại truyện
+function showSpeechBubble(text, x, y, isLeft = true, duration = 3000) {
+  const bubble = document.createElement('div');
+  bubble.style.cssText = `
+    position: absolute;
+    transform: translate(${isLeft ? '-50%' : '-50%'}, -100%);
+    left: ${x}px;
+    top: ${y}px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.99), rgba(255, 250, 253, 0.97));
+    padding: 14px 20px;
+    border-radius: 18px;
+    font-size: 15px;
+    color: #4a4a4a;
+    box-shadow: 0 4px 25px rgba(255, 107, 154, 0.2),
+                0 2px 8px rgba(255, 182, 193, 0.3),
+                inset 0 1px 1px rgba(255, 255, 255, 0.9);
+    animation: bubblePop 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    max-width: 280px;
+    pointer-events: none;
+    z-index: 1000;
+    letter-spacing: 0.4px;
+    line-height: 1.5;
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.8);
+  `;
+  
+  // Create content container for typing effect
+  const content = document.createElement('div');
+  content.style.cssText = 'min-height: 1.5em;';
+  
+  // Create typing cursor
+  const cursor = document.createElement('span');
+  cursor.style.cssText = `
+    display: inline-block;
+    width: 2px;
+    height: 1.1em;
+    background: #ff6b9a;
+    margin-left: 2px;
+    vertical-align: middle;
+    animation: blink 0.8s infinite;
+  `;
+  
+  // Create tail with enhanced style
+  const tail = document.createElement('div');
+  tail.style.cssText = `
+    position: absolute;
+    bottom: -10px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 16px;
+    height: 10px;
+    overflow: hidden;
+    filter: drop-shadow(0 2px 3px rgba(255, 107, 154, 0.2));
+  `;
+  
+  const tailInner = document.createElement('div');
+  tailInner.style.cssText = `
+    position: absolute;
+    top: -8px;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.99), rgba(255, 250, 253, 0.97));
+    transform: rotate(45deg);
+    border: 1px solid rgba(255, 255, 255, 0.8);
+  `;
+  
+  tail.appendChild(tailInner);
+  bubble.appendChild(content);
+  bubble.appendChild(cursor);
+  bubble.appendChild(tail);
+
+  // Type text with effect
+  document.getElementById('stage').appendChild(bubble);
+  
+  // Play pop sound
+  try {
+    if (typeof playSound === 'function') playSound('pop', 0.3);
+  } catch(e) {}
+  
+  let charIndex = 0;
+  const typeInterval = setInterval(() => {
+    if (charIndex < text.length) {
+      const char = text[charIndex];
+      content.textContent = text.slice(0, charIndex + 1);
+      charIndex++;
+      
+      // Play typing sound
+      if (char !== ' ' && typeof playSound === 'function') {
+        playSound('type', 0.05);
+      }
+    } else {
+      clearInterval(typeInterval);
+      cursor.style.animation = 'none';
+      cursor.style.opacity = '0';
+      
+      // Add sparkle effect after typing
+      const sparkle = document.createElement('div');
+      sparkle.style.cssText = `
+        position: absolute;
+        top: 50%;
+        right: 15px;
+        width: 20px;
+        height: 20px;
+        animation: sparkleRotate 1.5s linear infinite;
+      `;
+      sparkle.innerHTML = '✨';
+      bubble.appendChild(sparkle);
+      
+      // Play sparkle sound
+      try {
+        if (typeof playSound === 'function') playSound('sparkle', 0.15);
+      } catch(e) {}
+    }
+  }, 50);
+
+  // Remove bubble after duration
+  setTimeout(() => {
+    bubble.style.animation = 'bubbleFadeOut 0.3s forwards';
+    setTimeout(() => bubble.remove(), 300);
+  }, duration);
+}
+
+function showStoryBox(text, duration = 3000) {
+  const box = document.createElement('div');
+  box.style.cssText = `
+    position: absolute;
+    left: 50%;
+    top: 20%;
+    transform: translateX(-50%);
+    background: rgba(255, 255, 255, 0.95);
+    padding: 15px 25px;
+    border-radius: 15px;
+    font-size: 18px;
+    color: #4a4a4a;
+    box-shadow: 0 10px 30px rgba(255, 107, 154, 0.2);
+    animation: fadeInOut ${duration}ms ease-in-out;
+    pointer-events: none;
+  `;
+  box.textContent = text;
+  
+  const style = document.createElement('style');
+  style.textContent = `
+    @keyframes fadeInOut {
+      0%, 100% { opacity: 0; transform: translateX(-50%) translateY(-20px); }
+      10%, 90% { opacity: 1; transform: translateX(-50%) translateY(0); }
+    }
+  `;
+  
+  document.head.appendChild(style);
+  document.body.appendChild(box);
+  
+  setTimeout(() => {
+    box.remove();
+    style.remove();
+  }, duration);
+}
+
+function drawLittleFlower(x, y, color = '#ff6b9a', scale = 1, time = 0) { 
+  ctx.save(); 
+  ctx.translate(x, y); 
+  ctx.scale(scale, scale);
+  
+  // Add shadow for depth
+  ctx.shadowColor = 'rgba(0,0,0,0.1)';
+  ctx.shadowBlur = 3;
+  ctx.shadowOffsetY = 2;
+  
+  // Gentle swaying animation
+  ctx.rotate(Math.sin(time * 0.5) * 0.05);
+  
+  // Draw stem with gradient
+  const stemGradient = ctx.createLinearGradient(-1, 6, 1, 14);
+  stemGradient.addColorStop(0, '#5b9b59');
+  stemGradient.addColorStop(1, '#4a8a48');
+  ctx.fillStyle = stemGradient;
+  ctx.beginPath();
+  ctx.moveTo(-1, 6);
+  ctx.lineTo(1, 6);
+  ctx.lineTo(0.5, 14);
+  ctx.lineTo(-0.5, 14);
+  ctx.closePath();
+  ctx.fill();
+  
+  // Add small leaves
+  ctx.fillStyle = '#4a8a48';
+  [-1, 1].forEach(side => {
+    ctx.save();
+    ctx.translate(side * 2, 8);
+    ctx.rotate(side * Math.PI/4);
+    ctx.beginPath();
+    // Replace fillEllipse with ellipse
+    ctx.ellipse(0, 0, 1.5, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  });
+  
+  // Enhanced petals with gradient and animation
+  const petalCount = 5;
+  const baseColor = color;
+  for(let i = 0; i < petalCount; i++) {
+    ctx.save();
+    const angle = (i * Math.PI * 2 / petalCount) + Math.sin(time * 0.8) * 0.05;
+    ctx.rotate(angle);
+    
+    // Create petal gradient
+    const petalGradient = ctx.createRadialGradient(0, -4, 0, 0, -4, 6);
+    petalGradient.addColorStop(0, baseColor);
+    petalGradient.addColorStop(0.7, baseColor);
+    petalGradient.addColorStop(1, '#ff94b8');
+    ctx.fillStyle = petalGradient;
+    
+    // Draw petal
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(4, -3, 0, -8);
+    ctx.quadraticCurveTo(-4, -3, 0, 0);
+    ctx.fill();
+    
+    // Add petal highlight
+    ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+    ctx.lineWidth = 0.5;
+    ctx.beginPath();
+    ctx.moveTo(0, -1);
+    ctx.quadraticCurveTo(2, -3, 0, -6);
+    ctx.stroke();
+    ctx.restore();
+  }
+  
+  // Enhanced flower center with gradient
+  const centerGradient = ctx.createRadialGradient(0, 0, 0, 0, 0, 3);
+  centerGradient.addColorStop(0, '#fff9c4');
+  centerGradient.addColorStop(0.6, '#fff176');
+  centerGradient.addColorStop(1, '#ffd54f');
+  ctx.fillStyle = centerGradient;
+  ctx.beginPath();
+  ctx.arc(0, 0, 3, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // Add center detail
+  ctx.fillStyle = '#fff9c4';
+  for(let i = 0; i < 6; i++) {
+    const angle = i * Math.PI / 3;
+    const x = Math.cos(angle) * 1.5;
+    const y = Math.sin(angle) * 1.5;
+    ctx.beginPath();
+    ctx.arc(x, y, 0.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  
+  ctx.restore();
+}
+
+function drawHeart(ctx, x, y, size) { 
+  ctx.save(); 
+  ctx.translate(x,y); 
+  ctx.scale(size/16,size/16); 
+  ctx.beginPath(); 
+  ctx.moveTo(0,0); 
+  ctx.bezierCurveTo(6,-8,16,-8,16,0); 
+  ctx.bezierCurveTo(16,10,8,18,0,24); 
+  ctx.bezierCurveTo(-8,18,-16,10,-16,0); 
+  ctx.bezierCurveTo(-16,-8,-6,-8,0,0); 
+  
+  // Gradient để trái tim đẹp hơn
+  const gradient = ctx.createRadialGradient(0, 8, 0, 0, 8, 20);
+  gradient.addColorStop(0, '#ff6b9a');
+  gradient.addColorStop(1, '#ff4081');
+  ctx.fillStyle = gradient;
+  ctx.fill();
+  
+  // Thêm hiệu ứng ánh sáng
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.restore(); 
+}
+
+function createButterfly(x, y) {
+  return {
+    x, y,
+    time: 0,
+    speed: 0.5 + Math.random() * 0.5,
+    amplitude: 30 + Math.random() * 20,
+    phase: Math.random() * Math.PI * 2,
+    scale: 0.3 + Math.random() * 0.2
+  };
+}
+
+function drawButterfly(ctx, butterfly) {
+  ctx.save();
+  ctx.translate(butterfly.x, butterfly.y);
+  ctx.scale(butterfly.scale, butterfly.scale);
+  
+  // Vẽ cánh bướm với gradient
+  const wingAngle = Math.sin(butterfly.time * 8) * 0.5;
+  const colors = ['#ff9ab3', '#ff6b9a', '#ff4081'];
+  
+  for(const side of [-1, 1]) {
+    ctx.save();
+    ctx.scale(side, 1);
+    ctx.rotate(wingAngle * side);
+    
+    // Cánh trên
+    const gradient = ctx.createLinearGradient(0, 0, 20, 0);
+    gradient.addColorStop(0, colors[0]);
+    gradient.addColorStop(0.5, colors[1]);
+    gradient.addColorStop(1, colors[2]);
+    
+    ctx.fillStyle = gradient;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(10, -10, 20, -5, 20, 0);
+    ctx.bezierCurveTo(20, 10, 10, 15, 0, 0);
+    ctx.fill();
+    
+    // Cánh dưới
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(8, 5, 15, 15, 15, 20);
+    ctx.bezierCurveTo(10, 25, 5, 20, 0, 0);
+    ctx.fill();
+    
+    ctx.restore();
+  }
+  
+  // Thân bướm
+  ctx.fillStyle = '#2d2d2d';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 1, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  
+  ctx.restore();
+}
+
+function createFallingFlower(x) {
+  return {
+    x,
+    y: -20,
+    rotation: Math.random() * Math.PI * 2,
+    rotationSpeed: (Math.random() - 0.5) * 0.1,
+    fallSpeed: 0.5 + Math.random() * 1,
+    horizontalSpeed: (Math.random() - 0.5) * 0.5,
+    scale: 0.3 + Math.random() * 0.3,
+    color: ['#ff6b9a', '#ff94b8', '#ff799f'][Math.floor(Math.random() * 3)]
+  };
+}
+
+// initial layout: convert relative coords to screen coords
+function layout() {
+  try {
+    if (!canvas || !scene || !scene.player || !scene.npc) {
+      console.error('Missing required elements for layout');
+      return;
+    }
+
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) {
+      console.error('Invalid canvas dimensions:', rect);
+      return;
+    }
+
+    // Update global dimensions
+    W = rect.width;
+    H = rect.height;
+
+    // Place characters with error checking
+    try {
+      placeCharacters();
+    } catch(e) {
+      console.error('Character placement error:', e);
+    }
+
+    // Position NPCs relative to canvas width
+    scene.npc.x = Math.floor(W * 0.75);
+    scene.player.x = Math.floor(W * 0.12);
+
+    // Force immediate render to prevent white flash
+    if (typeof render === 'function') {
+      requestAnimationFrame(render);
+    }
+  } catch(e) {
+    console.error('Layout error:', e);
+  }
+}
+
+// Debounced resize and layout
+let layoutTimeout;
+window.addEventListener('resize', () => {
+  if (layoutTimeout) {
+    clearTimeout(layoutTimeout);
+  }
+  layoutTimeout = setTimeout(() => {
+    resize();
+    layout();
+  }, 100);
+});
+
+// Initial layout with retry
+function initLayout() {
+  let retryCount = 0;
+  const maxRetries = 3;
+  
+  function tryLayout() {
+    try {
+      layout();
+      // If successful, start game loop
+      if (typeof gameLoop === 'function' && !frameId) {
+        frameId = requestAnimationFrame(gameLoop);
+      }
+    } catch(e) {
+      console.error(`Layout attempt ${retryCount + 1} failed:`, e);
+      if (retryCount < maxRetries) {
+        retryCount++;
+        setTimeout(tryLayout, 100);
+      } else {
+        showErrorMessage('Không thể khởi tạo giao diện. Vui lòng tải lại trang.');
+      }
+    }
+  }
+  
+  tryLayout();
+}
+
+// Initialize game state
+function initializeGame() {
+  try {
+    scene.reset = function() {
+      this.player = { x: 120, y: 0, speed: 140, dir: 1, frame: 0, walking: false };
+      this.npc = { x: 820, y: 0 };
+      this.flowerGiven = false;
+      this.time = 0;
+      this.sparkles = [];
+      this.stage = 0;
+      this.butterflies = [];
+      this.flowers = [];
+      this.dialogueShown = false;
+      this.transition = null;
+      placeCharacters();
+    };
+
+    scene.reset();
+    last = performance.now();
+    frameId = requestAnimationFrame(gameLoop);
+  } catch(e) {
+    console.error('Game initialization error:', e);
+    showCaption('Không thể khởi tạo trò chơi. Vui lòng tải lại trang.', 5000);
+  }
+}
+
+// Start game loop with error handling
+try {
+  initializeGame();
+} catch(e) {
+  console.error('Failed to start game:', e);
+  showCaption('Không thể bắt đầu trò chơi. Vui lòng tải lại trang.', 5000);
+}
+
+// Handle page visibility with error recovery
+document.addEventListener('visibilitychange', () => {
+  try {
+    if (document.hidden) {
+      if (audioCtx) stopMusic();
+      // Pause any animations or timers
+      if (frameId) {
+        cancelAnimationFrame(frameId);
+        frameId = null;
+      }
+    } else {
+      // Resume game when visible again
+      if (!frameId) {
+        last = performance.now();
+        frameId = requestAnimationFrame(gameLoop);
+      }
+    }
+  } catch(e) {
+    console.error('Visibility change error:', e);
+  }
+});
+
+// Cleanup on unload
+window.addEventListener('unload', () => {
+  if (frameId) cancelAnimationFrame(frameId);
+  if (audioCtx) stopMusic();
+});
+
+</script>
+
+<script>
+// Enhanced start button behavior with error handling
+document.addEventListener('DOMContentLoaded', () => {
+  try {
+    // Initialize canvas first
+    if (!initializeCanvas()) {
+      throw new Error('Canvas initialization failed');
+    }
+
+    const startScreen = document.getElementById('startScreen');
+    const startBtn = document.getElementById('startBtn');
+    const gameCanvas = document.getElementById('gameCanvas');
+
+    if (!startScreen || !startBtn || !gameCanvas) {
+      throw new Error('Required elements not found');
+    }
+
+    // First initialize game state
+    scene.reset = function() {
+      this.player = { x: 120, y: 0, speed: 140, dir: 1, frame: 0, walking: false };
+      this.npc = { x: 820, y: 0 };
+      this.flowerGiven = false;
+      this.time = 0;
+      this.sparkles = [];
+      this.stage = 0;
+      this.butterflies = [];
+      this.flowers = [];
+      this.dialogueShown = false;
+      this.transition = null;
+    };
+
+    scene.reset();
+    
+    // Then setup start button click handler
+    startBtn.addEventListener('click', () => {
+      try {
+        // Hide start screen with smooth transition
+        startScreen.style.opacity = '0';
+        startScreen.style.transition = 'opacity 0.5s ease';
+        
+        setTimeout(() => {
+          startScreen.style.display = 'none';
+          
+            // Initialize game
+          try {
+            last = performance.now();
+            if (!frameId) {
+              frameId = requestAnimationFrame(gameLoop);
+            }
+            placeCharacters();
+            resize();
+            layout();
+            scene.reset();
+          } catch(gameError) {
+            console.error('Game initialization failed:', gameError);
+            showCaption('Không thể khởi tạo trò chơi. Vui lòng tải lại trang.', 5000);
+            return;
+          }          // Start music if available
+          try {
+            if (typeof startMusic === 'function' && !audioCtx) {
+              startMusic();
+            }
+          } catch(audioError) {
+            console.warn('Music start failed:', audioError);
+          }
+          
+          // Show welcome message
+          try {
+            showCaption('Di chuyển bằng phím mũi tên hoặc chạm màn hình', 3000);
+          } catch(captionError) {
+            console.warn('Caption display failed:', captionError);
+          }
+          
+        }, 500);
+        
+      } catch(e) {
+        console.error('Start button click error:', e);
+        alert('Không thể bắt đầu trò chơi. Vui lòng tải lại trang.');
+      }
+    });
+
+  } catch(e) {
+    console.error('Start button setup error:', e);
+    // Show fallback error message
+    const errorDiv = document.createElement('div');
+    errorDiv.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;padding:20px;border-radius:10px;text-align:center;';
+    errorDiv.innerHTML = 'Không thể tải trò chơi.<br>Vui lòng tải lại trang.';
+    document.body.appendChild(errorDiv);
+  }
+});
+</script>
+
+<!-- Story Edition additions: dialog (click-next), sprite override and audio asset -->
+<script>
+// ----- VN dialog (click-next) -----
+const dialogLines = [
+  "Chào em! Anh có gửi em một điều bất ngờ...",
+  "Dạ, em chào anh ạ!",
+  "Dù ở xa nhưng anh vẫn luôn theo dõi và thấy được sự cố gắng của em.",
+  "Em đang trong độ tuổi đẹp nhất, hãy tận hưởng và trân trọng thời gian này em nhé.",
+  "Anh tin rằng với sự nỗ lực của mình, em sẽ đạt được những điều em mơ ước.",
+  "Nhân ngày 20/10, anh gửi tặng em những bông hoa này.",
+  "Em cảm ơn anh rất nhiều ạ... Em không ngờ anh vẫn luôn quan tâm đến em như vậy.",
+  "Khoảng cách địa lý không thể ngăn cản được tấm lòng và sự quan tâm đâu em ạ.",
+  "Em sẽ cố gắng học tập thật tốt để không phụ lòng mọi người.",
+  "Đó là điều anh mong muốn nhất. Chúc em một ngày 20/10 thật ý nghĩa!"
+];
+
+// Create dialog box (if not exist)
+(function(){
+  if (!document.getElementById('vnDialogBox')) {
+    const dialogBox = document.createElement('div');
+    dialogBox.id = 'vnDialogBox';
+    dialogBox.style.cssText = `
+      position: absolute;
+      left: 50%;
+      bottom: 22px;
+      transform: translateX(-50%);
+      width: min(86%, 760px);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.99), rgba(255, 250, 253, 0.97));
+      border-radius: 14px;
+      padding: 12px 16px;
+      box-shadow: 0 12px 30px rgba(255, 107, 154, 0.12);
+      font-size: 16px;
+      color: #4a4a4a;
+      display: none;
+      cursor: pointer;
+      user-select: none;
+      z-index: 50;
+    `;
+    // small hint
+    const hint = document.createElement('div');
+    hint.style.cssText = 'font-size:12px;color:#8b7280;margin-top:6px;text-align:right;opacity:0.9';
+    hint.textContent = 'Bấm để tiếp tục →';
+    dialogBox.appendChild(hint);
+    // move hint to bottom by absolute positioning within box when text set
+    const textNode = document.createElement('div');
+    textNode.id = 'vnDialogText';
+    dialogBox.insertBefore(textNode, hint);
+    document.getElementById('stage').appendChild(dialogBox);
+  }
+})();
+
+let dialogIndex = 0;
+let typingTimer = null;
+let typingChar = 0;
+let currentText = '';
+let isTyping = false;
+
+function startDialogSequence(lines, onComplete) {
+  try {
+    // Validate inputs
+    if (!Array.isArray(lines) || !lines.length) {
+      throw new Error('Invalid dialog lines');
+    }
+
+    // Reset dialog state
+    dialogIndex = 0;
+    isTyping = false;
+    
+    // Get and validate dialog box
+    const box = document.getElementById('vnDialogBox');
+    if (!box) {
+      throw new Error('Dialog box not found');
+    }
+
+    // Clear any existing timeouts
+    if (typingTimer) {
+      clearTimeout(typingTimer);
+      typingTimer = null;
+    }
+
+    // Setup dialog box
+    box.style.display = 'block';
+    box.onclick = (e) => {
+      try {
+        e.preventDefault();
+        advanceDialog();
+      } catch(e) {
+        console.warn('Dialog advance error:', e);
+      }
+    };
+
+    // Store completion callback
+    box._onComplete = typeof onComplete === 'function' ? onComplete : function(){};
+
+    // Start dialog
+    playLine();
+
+  } catch(e) {
+    console.error('Dialog sequence error:', e);
+    // Try to recover
+    const box = document.getElementById('vnDialogBox');
+    if (box) {
+      box.style.display = 'none';
+    }
+    isTyping = false;
+    dialogIndex = 0;
+  }
+}
+
+function playLine() {
+  try {
+    // Get and validate stage
+    const stage = document.getElementById('stage');
+    if (!stage) {
+      throw new Error('Stage not found');
+    }
+
+    // Get current dialog line
+    currentText = dialogLines[dialogIndex] || '';
+    if (!currentText) {
+      throw new Error('Invalid dialog line');
+    }
+
+    // Set typing state
+    isTyping = true;
+
+    // Determine speaker and validate character positions
+    const isPlayerSpeaking = dialogIndex % 2 === 0;
+    
+    if (!scene.player || !scene.npc) {
+      throw new Error('Characters not initialized');
+    }
+
+    // Calculate speech bubble position with bounds checking
+    const speakerX = Math.max(50, Math.min(W - 50,
+      isPlayerSpeaking ? scene.player.x + 32 : scene.npc.x + 32
+    ));
+    
+    const speakerY = Math.max(40, Math.min(H - 100,
+      (isPlayerSpeaking ? scene.player.y : scene.npc.y) - 40
+    ));
+
+    // Show speech bubble with error handling
+    try {
+      showSpeechBubble(currentText, speakerX, speakerY, isPlayerSpeaking, 3000);
+    } catch(bubbleError) {
+      console.warn('Speech bubble error:', bubbleError);
+      // Fallback to basic text display
+      const textDiv = document.getElementById('vnDialogText');
+      if (textDiv) {
+        textDiv.textContent = currentText;
+      }
+    }
+
+    // Clear any existing typing timeout
+    if (typingTimer) {
+      clearTimeout(typingTimer);
+    }
+
+    // Set new typing timeout
+    typingTimer = setTimeout(() => {
+      try {
+        isTyping = false;
+        typingTimer = null;
+      } catch(e) {
+        console.warn('Typing timeout error:', e);
+      }
+    }, 1000);
+
+  } catch(e) {
+    console.error('Play line error:', e);
+    // Try to recover dialog state
+    isTyping = false;
+    const box = document.getElementById('vnDialogBox');
+    if (box) {
+      box.style.display = 'none';
+    }
+  }
+}
+
+function advanceDialog(){
+  const box = document.getElementById('vnDialogBox');
+  const textDiv = document.getElementById('vnDialogText');
+  if (isTyping) {
+    if (typingTimer) clearInterval(typingTimer);
+    textDiv.textContent = currentText;
+    isTyping = false;
+    typingTimer = null;
+    return;
+  }
+  dialogIndex++;
+  if (dialogIndex < dialogLines.length) {
+    playLine();
+  } else {
+    box.style.display = 'none';
+    box.onclick = null;
+    if (box._onComplete) box._onComplete();
+  }
+}
+
+// ----- override spriteHer with user-generated sprite (if exists) -----
+(function(){
+  const img = new Image();
+  img.src = 'assets/sprite_her_96.png';
+  img.onload = function(){
+    try {
+      // replace global spriteHer if present
+      if (typeof spriteHer !== 'undefined') {
+        spriteHer = img;
+      } else {
+        window.spriteHer = img;
+      }
+      console.log('Loaded external sprite_her_96.png');
+    } catch(e){ console.warn('Could not override spriteHer:', e); }
+  };
+  img.onerror = function(){ console.warn('sprite_her_96.png not found'); };
+})();
+
+// ----- load music file as fallback/primary -----
+let audioAsset = null;
+(function(){
+  const a = new Audio('assets/music_loop.wav');
+  a.loop = true;
+  a.preload = 'auto';
+  audioAsset = a;
+})();
+
+// modify startBtn to also play audio asset on start
+(function(){
+  const startBtn = document.getElementById('startBtn');
+  if (startBtn) {
+    startBtn.addEventListener('click', ()=>{
+      try { if (audioAsset) { audioAsset.currentTime = 0; audioAsset.play().catch(()=>{}); } } catch(e){}
+      try { if (typeof startMusic === 'function') startMusic(); } catch(e){}
+      // hide overlay handled elsewhere
+    });
+  }
+})();
+
+// ----- Enhanced dialog trigger with error handling -----
+function triggerDialogOnProximity() {
+  try {
+    // Check if dialog already triggered
+    if (scene.dialogTriggered) return;
+
+    // Validate game state
+    if (!scene.player || !scene.npc) {
+      throw new Error('Invalid game state for dialog trigger');
+    }
+
+    // Set dialog triggered flag
+    scene.dialogTriggered = true;
+
+    // Store player speed for recovery
+    const prevSpeed = scene.player.speed;
+
+    // Start dialog sequence
+    startDialogSequence(dialogLines, () => {
+      try {
+        // Update game state
+        scene.flowerGiven = true;
+        scene.stage = 1;
+        scene.giveTime = 0;
+
+        // Create effects
+        try {
+          createMultipleSparkles(
+            scene.player.x, 
+            Math.max(50, scene.player.y - 50)
+          );
+        } catch(sparkleError) {
+          console.warn('Sparkle effect error:', sparkleError);
+        }
+
+        // Schedule finale
+        setTimeout(() => {
+          try {
+            createGrandFinale();
+          } catch(finaleError) {
+            console.warn('Grand finale error:', finaleError);
+          }
+        }, 400);
+
+        // Show final message
+        setTimeout(() => {
+          try {
+            showCaption('Tặng em — ngày 20/10 💐', 5000);
+
+            // Fade out audio
+            if (audioAsset) {
+              try {
+                const fadeOut = () => {
+                  if (audioAsset.volume > 0.02) {
+                    audioAsset.volume = Math.max(0, audioAsset.volume - 0.02);
+                    requestAnimationFrame(fadeOut);
+                  } else {
+                    audioAsset.pause();
+                  }
+                };
+                fadeOut();
+              } catch(audioError) {
+                console.warn('Audio fadeout error:', audioError);
+              }
+            }
+          } catch(captionError) {
+            console.warn('Final caption error:', captionError);
+          }
+        }, 2400);
+
+      } catch(e) {
+        console.error('Dialog completion error:', e);
+        // Recover game state
+        scene.flowerGiven = true;
+        scene.stage = 1;
+        scene.player.speed = prevSpeed;
+      }
+    });
+
+  } catch(e) {
+    console.error('Dialog trigger error:', e);
+    // Basic recovery
+    scene.dialogTriggered = false;
+    scene.player.speed = prevSpeed;
+  }
+}
+
+// Enhanced proximity polling with error handling and cleanup
+let proximityCheckInterval = null;
+
+function startProximityChecking() {
+  try {
+    // Clear any existing interval
+    if (proximityCheckInterval) {
+      clearInterval(proximityCheckInterval);
+    }
+
+    // Start new proximity check interval
+    proximityCheckInterval = setInterval(() => {
+      try {
+        // Validate game state
+        if (!scene || !scene.npc || !scene.player) {
+          throw new Error('Invalid game state for proximity check');
+        }
+
+        // Check if dialog should trigger
+        if (!scene.dialogTriggered && !scene.flowerGiven) {
+          const distance = Math.abs(scene.npc.x - scene.player.x);
+          if (distance < 80) {
+            // Stop checking once triggered
+            clearInterval(proximityCheckInterval);
+            proximityCheckInterval = null;
+            
+            // Trigger dialog
+            triggerDialogOnProximity();
+          }
+        }
+      } catch(e) {
+        console.warn('Proximity check error:', e);
+        // Stop checking on repeated errors
+        errorCount = (errorCount || 0) + 1;
+        if (errorCount > 5) {
+          console.error('Too many proximity check errors, stopping checks');
+          clearInterval(proximityCheckInterval);
+          proximityCheckInterval = null;
+        }
+      }
+    }, 120);
+
+  } catch(e) {
+    console.error('Failed to start proximity checking:', e);
+  }
+}
+
+// Start proximity checking
+startProximityChecking();
+
+// Cleanup on unload
+window.addEventListener('unload', () => {
+  if (proximityCheckInterval) {
+    clearInterval(proximityCheckInterval);
+  }
+});
+
+</script>
+
+</body>
+</html>
